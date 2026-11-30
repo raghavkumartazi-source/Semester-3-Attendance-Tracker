@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Task } from '@/lib/types';
 import { timeUtils } from '@/lib/timeUtils';
-import { SUBJECTS } from '@/lib/config';
+import { useSemester } from '../SemesterProvider';
 import { useWorkSessions } from '../WorkSessionProvider';
 import './task-item.css';
 
@@ -14,6 +14,7 @@ const taskTypeLabels = {
 };
 
 export function TaskItem({ task, onComplete, onEdit, onDelete }: { task: Task, onComplete: () => void, onEdit: () => void, onDelete: () => void }) {
+  const { profile } = useSemester();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuId = useId();
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -37,7 +38,7 @@ export function TaskItem({ task, onComplete, onEdit, onDelete }: { task: Task, o
   const isOverdue = !task.completed && timeUtils.isOverdue(task.due_at);
   const isToday = timeUtils.isToday(task.due_at);
   const isTomorrow = timeUtils.isTomorrow(task.due_at);
-  const subject = SUBJECTS.find(s => s.code === task.subject_id);
+  const subject = profile.subjects.find(s => s.code === task.subject_id);
   const { sessions } = useWorkSessions();
   
   const taskSessions = sessions.filter(s => s.task_id === task.id && s.status === 'PLANNED' && !s.deleted_at);

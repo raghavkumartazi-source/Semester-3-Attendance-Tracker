@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useId } from 'react';
 import { createPortal } from 'react-dom';
-import { SUBJECTS } from '@/lib/config';
+import { useSemester } from '../SemesterProvider';
 import { TaskType, TaskPriority, Task } from '@/lib/types';
 import { timeUtils } from '@/lib/timeUtils';
 import { useTasks } from '../TaskProvider';
@@ -11,6 +11,7 @@ import { LiquidButton } from '../ui/LiquidButton';
 import './task-sheet.css';
 
 export function AddTaskSheet({ onClose, taskToEdit }: { onClose: () => void, taskToEdit?: Task }) {
+  const { profile } = useSemester();
   const { addTask, updateTask } = useTasks();
   const [mounted, setMounted] = useState(false);
   const [showPlanSheet, setShowPlanSheet] = useState(false);
@@ -224,8 +225,8 @@ export function AddTaskSheet({ onClose, taskToEdit }: { onClose: () => void, tas
                   onChange={(e) => setSubjectId(e.target.value)}
                   className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-emerald-500/50 appearance-none text-sm"
                 >
-                  <option value="">No Subject</option>
-                  {SUBJECTS.map(s => (
+                  <option value="">No subject · shared across semesters</option>
+                  {profile.subjects.map(s => (
                     <option key={s.code} value={s.code}>{s.code} - {s.name}</option>
                   ))}
                 </select>

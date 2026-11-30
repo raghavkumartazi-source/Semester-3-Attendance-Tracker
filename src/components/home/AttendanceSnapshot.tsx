@@ -7,7 +7,7 @@ import { animate as animateNumber, motion, useInView, useMotionValue, useReduced
 import { ArrowUpRightIcon } from '@heroicons/react/24/outline';
 import { useAttendance } from '../AttendanceProvider';
 import { getSubjectAttendance } from '@/lib/calculations';
-import { SUBJECTS } from '@/lib/config';
+import { useSemester } from '@/components/SemesterProvider';
 import { timeUtils } from '@/lib/timeUtils';
 import { recordedAttendanceHistory } from '../charts/attendance-chart-data';
 import './attendance-snapshot.css';
@@ -49,6 +49,7 @@ function percentageLabel(percentage: number) {
 }
 
 export function AttendanceSnapshot() {
+  const { profile } = useSemester();
   const { sessions } = useAttendance();
   const root = useRef<HTMLElement>(null);
   const visible = useInView(root, { amount: .15 });
@@ -75,7 +76,7 @@ export function AttendanceSnapshot() {
   const lowestSubject = useMemo(() => {
     if (!date) return null;
     let lowest: { code: string; name: string; percentage: number; needed: number } | null = null;
-    for (const subject of SUBJECTS) {
+    for (const subject of profile.subjects) {
       const stats = getSubjectAttendance(sessions.filter(session => session.subjectCode === subject.code && session.date <= date));
       if (stats.percentage === null || stats.percentage >= 75) continue;
       if (!lowest || stats.percentage < lowest.percentage) {
@@ -83,7 +84,7 @@ export function AttendanceSnapshot() {
       }
     }
     return lowest;
-  }, [sessions, date]);
+  }, [sessions, date, profile.subjects]);
 
   useEffect(() => {
     const from = previousPercentage.current;

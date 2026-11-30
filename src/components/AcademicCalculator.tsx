@@ -3,10 +3,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowUpRightIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
-import { SUBJECTS } from '@/lib/config';
+import { useSemester } from './SemesterProvider';
 import {
-  CALCULATOR_GRADES, CALCULATOR_STORAGE_KEY, evaluateCourse, evaluateRow,
-  readCalculatorDraft, summarizeRows,
+  CALCULATOR_GRADES, evaluateCourse, evaluateRow, initialCalculatorDraft,
+  loadCalculatorDraft, saveCalculatorDraft, semesterSPIRowId, summarizeRows,
   type CalculatorDraft, type CalculatorGrade, type CourseInput, type SemesterInput,
 } from '@/lib/academicCalculator';
 import Dialog from './Dialog';
@@ -16,19 +16,14 @@ import './academic-calculator.css';
 type Mode = 'spi' | 'cgpa';
 type Removed = { mode: 'spi'; row: CourseInput; index: number } | { mode: 'cgpa'; row: SemesterInput; index: number };
 const compact = (value: number) => new Intl.NumberFormat('en-IN', { maximumFractionDigits: 3 }).format(value);
-const makeCourses = (credits: Record<string, number>): CourseInput[] => SUBJECTS.map(subject => ({
-  id: subject.code, name: `${subject.code} · ${subject.name}`,
-  credits: Number.isFinite(credits[subject.code]) && credits[subject.code] > 0 ? String(credits[subject.code]) : '', grade: '',
-}));
-
 export default function AcademicCalculator({ mode, savedCredits }: { mode: Mode; savedCredits: Record<string, number> }) {
   const id = useId();
   const root = useRef<HTMLElement>(null);
   const reducedMotion = useReducedMotion();
-  const [draft, setDraft] = useState<CalculatorDraft>(() => ({ version: 1, courses: makeCourses(savedCredits), semesters: [
-    { id: 'semester-1', name: 'Semester 1', credits: '', spi: '' },
-    { id: 'semester-2', name: 'Semester 2', credits: '', spi: '' },
-  ] }));
+  const { semester, profile } = useSemester();
+  const snapshotId = semesterSPIRowId(semester);
+  const [initial] = useState(() => initialCalculatorDraft(semester, profile.subjects, savedCredits));
+  const [draft, setDraft] = useState(initial);
   const [ready, setReady] = useState(false);
   const [saveNote, setSaveNote] = useState('Drafts stay on this device.');
   const [removed, setRemoved] = useState<Removed | null>(null);
@@ -38,21 +33,20 @@ export default function AcademicCalculator({ mode, savedCredits }: { mode: Mode;
     // Hydrate only after mount, without overwriting stored drafts on first render.
     /* eslint-disable react-hooks/set-state-in-effect */
     try {
-      const raw = localStorage.getItem(CALCULATOR_STORAGE_KEY);
-      if (raw) {
-        const stored = readCalculatorDraft(raw);
-        if (stored) { setDraft(stored); setSaveNote('Draft restored from this device.'); }
-        else setSaveNote('The previous draft could not be read. New edits will save a fresh draft.');
-      }
-    } catch { setSaveNote('Device storage is unavailable. Keep this page open to retain your entries.'); }
+      const { draft: stored, restored, unreadable } = loadCalculatorDraft(localStorage, semester, initial);
+      setDraft(stored);
+      if (unreadable) setSaveNote('Some saved entries could not be read on this device.');
+      else if (restored) setSaveNote('Draft restored from this device.');
+    } catch { setSaveNote('Saved entries could not be loaded on this device.'); }
     setReady(true);
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, []);
+  }, [semester, initial]);
 
   function save(next: CalculatorDraft) {
     setDraft(next);
     try {
-      localStorage.setItem(CALCULATOR_STORAGE_KEY, JSON.stringify(next));
+      const changed = next.courses === draft.courses ? 'cgpa' : 'spi';
+      saveCalculatorDraft(localStorage, semester, changed, next);
       setSaveNote('Saved on this device.');
     } catch { setSaveNote('Could not save on this device. Keep this page open to retain your entries.'); }
   }
@@ -103,8 +97,8 @@ export default function AcademicCalculator({ mode, savedCredits }: { mode: Mode;
 
   function useCurrentSPI() {
     if (!canUseSPI || spi.value === null) return;
-    const existing = draft.semesters.find(row => row.id === 'current-spi');
-    const row = { id: 'current-spi', name: existing?.name || 'Current semester', credits: String(spi.credits), spi: String(spi.value) };
+    const existing = draft.semesters.find(row => row.id === snapshotId);
+    const row = { id: snapshotId, name: existing?.name || `Semester ${semester}`, credits: String(spi.credits), spi: String(spi.value) };
     save({ ...draft, semesters: existing ? draft.semesters.map(item => item.id === row.id ? row : item) : [...draft.semesters, row] });
     setRemoved(null);
   }
@@ -130,7 +124,7 @@ export default function AcademicCalculator({ mode, savedCredits }: { mode: Mode;
 
     <div className="academic-workspace">
       <div className="academic-section-heading"><div><h3>{mode === 'spi' ? 'Your courses' : 'Your semesters'}</h3><p>{mode === 'spi' ? 'Use the credits on your grade sheet. Select your final or expected grades.' : 'Enter each semester’s SPI and counted credits. You can also enter a previous CGPA with its cumulative credits as one row.'}</p></div></div>
-      {mode === 'cgpa' && <div className="academic-transfer"><div><strong>Bring in your current semester</strong><p>{canUseSPI ? `SPI ${spi.value?.toFixed(2)} · ${compact(spi.credits)} credits. Add it once, or update your saved snapshot.` : 'Complete the SPI calculator to include this semester here.'}</p></div><button type="button" className="glass-control" disabled={!canUseSPI} onClick={useCurrentSPI}>{draft.semesters.some(row => row.id === 'current-spi') ? 'Update current SPI' : 'Use current SPI'}<ArrowUpRightIcon aria-hidden="true" /></button></div>}
+      {mode === 'cgpa' && <div className="academic-transfer"><div><strong>Bring in Semester {semester}</strong><p>{canUseSPI ? `SPI ${spi.value?.toFixed(2)} · ${compact(spi.credits)} credits. Add it once, or update your saved snapshot.` : 'Complete the SPI calculator to include this semester here.'}</p></div><button type="button" className="glass-control" disabled={!canUseSPI} onClick={useCurrentSPI}>{draft.semesters.some(row => row.id === snapshotId) ? 'Update current SPI' : 'Use current SPI'}<ArrowUpRightIcon aria-hidden="true" /></button></div>}
       {removed && <div className="academic-undo" role="status"><span>{removed.mode === 'spi' ? 'Course' : 'Semester'} removed.</span><button data-undo type="button" onClick={undoRemove}>Undo</button></div>}
       <div className="academic-rows">
         {rows.map((row, index) => {

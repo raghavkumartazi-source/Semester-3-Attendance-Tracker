@@ -1,4 +1,4 @@
-import { SUBJECTS } from './config';
+import { ALL_SUBJECTS } from './config';
 import { MAX_STUDY_IMAGE_BYTES } from './studyImages';
 import { supabase } from './supabase';
 
@@ -15,7 +15,7 @@ export const STUDY_IMAGE_BUCKET = 'study-planner-images';
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const UUID_PATTERN = new RegExp(`^${UUID}$`, 'i');
 const OBJECT_NAME = new RegExp(`^${UUID}__([A-Za-z0-9_-]+)$`, 'i');
-const VALID_SUBJECTS = new Set(SUBJECTS.map(subject => subject.code));
+const VALID_SUBJECTS = new Set(ALL_SUBJECTS.map(subject => subject.code));
 
 export function isValidCloudStudyImageScope(userId: string, subjectCode: string): boolean {
   return typeof userId === 'string' && UUID_PATTERN.test(userId) && typeof subjectCode === 'string' && /^[A-Z0-9][A-Z0-9-]{0,39}$/.test(subjectCode) && VALID_SUBJECTS.has(subjectCode);

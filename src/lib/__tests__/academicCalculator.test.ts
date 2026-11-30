@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { CALCULATOR_GRADES, evaluateCourse, evaluateRow, summarizeRows, readCalculatorDraft } from '../academicCalculator';
+import { SEMESTERS } from '../config';
+import {
+  CALCULATOR_GRADES, CALCULATOR_STORAGE_KEY, evaluateCourse, evaluateRow, summarizeRows, readCalculatorDraft,
+  initialCalculatorDraft, loadCalculatorDraft, saveCalculatorDraft, semesterSPIRowId, type CalculatorDraft,
+} from '../academicCalculator';
 
 describe('academic calculators', () => {
   it('uses the IIT BHU grade scale and counts failed course credits', () => {
@@ -40,5 +44,41 @@ describe('academic calculators', () => {
     expect(readCalculatorDraft(JSON.stringify({ ...draft, version: 2 }))).toBeNull();
     expect(readCalculatorDraft(JSON.stringify({ ...draft, courses: [{ ...draft.courses[0], grade: 'AA' }] }))).toBeNull();
     expect(readCalculatorDraft(JSON.stringify({ ...draft, courses: [draft.courses[0], draft.courses[0]] }))).toBeNull();
+  });
+});
+
+describe('semester rollover', () => {
+  const third = initialCalculatorDraft(3, SEMESTERS[3].subjects, {});
+  const fourth = initialCalculatorDraft(4, SEMESTERS[4].subjects, {});
+
+  it('initializes SPI with the official credits including the 1.5-credit workshop', () => {
+    const graded = fourth.courses.map(row => evaluateCourse({ ...row, grade: 'A' }));
+    expect(fourth.courses.find(row => row.id === 'ME-105')?.credits).toBe('1.5');
+    expect(summarizeRows(graded)).toMatchObject({ counted: 9, credits: 21.5, value: 10 });
+  });
+
+  it('preserves old SPI drafts and shares cumulative history across semesters', () => {
+    const original: CalculatorDraft = {
+      version: 1,
+      courses: [{ id: 'EC-201', name: 'Devices', credits: '3', grade: 'B' }],
+      semesters: [{ id: 'current-spi', name: 'Current semester', credits: '23', spi: '8.62' }],
+    };
+    const saved = new Map([[CALCULATOR_STORAGE_KEY, JSON.stringify(original)]]);
+    const storage = {
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => { saved.set(key, value); },
+    };
+    const current = loadCalculatorDraft(storage, 4, fourth).draft;
+    expect(current.courses).toEqual(fourth.courses);
+    expect(current.semesters[0]).toMatchObject({ name: 'Semester 3', spi: '8.62' });
+
+    const cumulative = [...current.semesters, { id: semesterSPIRowId(4), name: 'Semester 4', credits: '21.5', spi: '9' }];
+    saveCalculatorDraft(storage, 4, 'cgpa', { ...current, semesters: cumulative });
+    saveCalculatorDraft(storage, 4, 'spi', { ...current, courses: [] });
+    const historical = loadCalculatorDraft(storage, 3, third).draft;
+    expect(historical.courses).toEqual(original.courses);
+    expect(historical.semesters).toEqual(cumulative);
+    expect(loadCalculatorDraft(storage, 4, fourth).draft.courses).toEqual([]);
+    expect(storage.getItem(CALCULATOR_STORAGE_KEY)).toBe(JSON.stringify(original));
   });
 });

@@ -25,6 +25,11 @@
 .schedule-class-copy p { font-size: 12px; margin-top: 5px; color: var(--fg-subtle); }
 .schedule-now { border-radius: 6px; background: #edbbad16; color: var(--accent); font-size: 10px; padding: 1px 6px; }
 .settings-page { max-width: 760px; }
+.semester-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.semester-options button { display: grid; gap: 3px; padding: 13px 16px; text-align: left; border: 1px solid var(--surface-border); border-radius: 15px; background: var(--glass-bg); }
+.semester-options strong { font-size: 15px; font-weight: 600; }
+.semester-options small { font-size: 12px; color: var(--fg-muted); }
+.semester-options button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: #edbbad12; }
 .settings-page > div > h2[class] { text-transform: none; letter-spacing: -.3px; color: var(--fg); font-size: 18px; font-weight: 500; margin-bottom: 14px; }
 .settings-page [class~="text-[11px]"], .settings-page [class~="text-[10px]"] { font-size: 12px; line-height: 1.55; }
 .settings-page button { min-height: 44px; }

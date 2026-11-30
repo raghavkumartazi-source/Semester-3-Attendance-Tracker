@@ -1,5 +1,6 @@
-import { Session } from './types';
+import { SEMESTERS, type SemesterProfile } from './config';
 import { generateSemesterSessions } from './sessions';
+import { Session } from './types';
 
 const STORAGE_KEY = 'attendance-tracker-v1';
 
@@ -8,102 +9,83 @@ export interface StorageData {
   version: number;
 }
 
-/**
- * Clean storage abstraction layer.
- * All localStorage interaction is confined here.
- */
+function allScheduledSessions() {
+  return Object.values(SEMESTERS).flatMap(profile => generateSemesterSessions(profile));
+}
+
+/** Keep manual classes and saved timetable slots even if the official timetable changes. */
+function restoreSessions(schedule: Session[], saved: Session[]) {
+  const byId = new Map(schedule.map(session => [session.id, session]));
+  for (const session of saved) {
+    const scheduled = byId.get(session.id);
+    byId.set(session.id, scheduled
+      ? { ...scheduled, status: session.status, updatedAt: session.updatedAt }
+      : session);
+  }
+  return Array.from(byId.values());
+}
+
+function isSession(value: unknown): value is Session {
+  if (!value || typeof value !== 'object') return false;
+  const session = value as Partial<Session>;
+  return typeof session.id === 'string' && typeof session.subjectCode === 'string'
+    && typeof session.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(session.date)
+    && typeof session.startTime === 'string' && typeof session.endTime === 'string'
+    && typeof session.day === 'number' && typeof session.isExtra === 'boolean'
+    && ['Lecture', 'Tutorial', 'Lab'].some(type => type === session.classType)
+    && ['UNMARKED', 'PRESENT', 'ABSENT', 'CANCELLED'].some(status => status === session.status);
+}
+
 export const storage = {
-  /**
-   * Load sessions from localStorage.
-   * On first load, generates the semester schedule.
-   */
   load(): Session[] {
     if (typeof window === 'undefined') return [];
-    
-    const freshSessions = generateSemesterSessions();
-    
+    const schedule = allScheduledSessions();
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return schedule;
+
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        this.save(freshSessions);
-        return freshSessions;
-      }
-      
       const data: StorageData = JSON.parse(raw);
-      const savedSessions = data.sessions || [];
-      
-      // Map existing non-unmarked statuses and collect extra sessions
-      const savedStatusMap = new Map<string, Session>();
-      const extraSessions: Session[] = [];
-      
-      for (const s of savedSessions) {
-        if (s.isExtra) {
-          extraSessions.push(s);
-        } else if (s.status && (s.status !== 'UNMARKED' || s.updatedAt)) {
-          savedStatusMap.set(s.id, s);
-        }
-      }
-      
-      // Merge into fresh timetable
-      const mergedSessions = freshSessions.map(session => {
-        const saved = savedStatusMap.get(session.id);
-        if (saved) {
-          return { ...session, status: saved.status, updatedAt: saved.updatedAt };
-        }
-        return session;
-      });
-      
-      return [...mergedSessions, ...extraSessions];
+      if (!Array.isArray(data.sessions) || !data.sessions.every(isSession)) throw new Error('Invalid attendance backup');
+      return restoreSessions(schedule, data.sessions);
     } catch {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) localStorage.setItem(`${STORAGE_KEY}-recovery-${Date.now()}`, raw);
-      this.save(freshSessions);
-      return freshSessions;
+      localStorage.setItem(`${STORAGE_KEY}-recovery-${Date.now()}`, raw);
+      this.save(schedule);
+      return schedule;
     }
   },
 
-  /**
-   * Save sessions to localStorage.
-   */
   save(sessions: Session[]): void {
     if (typeof window === 'undefined') return;
-    
-    const data: StorageData = {
-      sessions,
-      version: 2,
-    };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ sessions, version: 2 }));
   },
 
-  /**
-   * Reset all attendance data.
-   */
-  reset(): Session[] {
-    const sessions = generateSemesterSessions();
+  reset(profile: SemesterProfile): Session[] {
+    const codes = new Set(profile.subjects.map(subject => subject.code));
+    const otherTerms = this.load().filter(session => !codes.has(session.subjectCode));
+    const sessions = [...otherTerms, ...generateSemesterSessions(profile)];
     this.save(sessions);
     return sessions;
   },
 
-  /**
-   * Export data as JSON string.
-   */
   exportData(sessions: Session[]): string {
-    const data: StorageData = {
-      sessions,
-      version: 2,
-    };
-    return JSON.stringify(data, null, 2);
+    return JSON.stringify({ sessions, version: 2 }, null, 2);
   },
 
-  /**
-   * Import data from JSON string.
-   */
   importData(json: string): Session[] | null {
     try {
       const data: StorageData = JSON.parse(json);
-      if (!data.sessions || !Array.isArray(data.sessions)) return null;
-      this.save(data.sessions);
-      return data.sessions;
+      if (!Array.isArray(data.sessions) || !data.sessions.every(isSession)) return null;
+      const existing = this.load();
+      const byId = new Map(existing.map(session => [session.id, session]));
+      for (const imported of data.sessions) {
+        const current = byId.get(imported.id);
+        if (current?.updatedAt && (!imported.updatedAt || new Date(current.updatedAt) > new Date(imported.updatedAt))) continue;
+        if (current && imported.status === 'UNMARKED' && !imported.updatedAt) continue;
+        byId.set(imported.id, imported);
+      }
+      const sessions = Array.from(byId.values());
+      this.save(sessions);
+      return sessions;
     } catch {
       return null;
     }

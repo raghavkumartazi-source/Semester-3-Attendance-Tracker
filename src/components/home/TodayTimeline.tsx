@@ -9,7 +9,7 @@ import { ArrowUpRightIcon, CalendarDaysIcon, SparklesIcon, ChevronDownIcon, Chec
 import { useAttendance } from '../AttendanceProvider';
 import { useWorkSessions } from '../WorkSessionProvider';
 import { useTasks } from '../TaskProvider';
-import { SUBJECTS } from '@/lib/config';
+import { useSemester } from '@/components/SemesterProvider';
 import { timeUtils } from '@/lib/timeUtils';
 import { timeInMinutes } from '@/lib/focusClass';
 import AttendanceButtons from '../AttendanceButtons';
@@ -20,6 +20,7 @@ const statusLabels = { PRESENT: 'Present', ABSENT: 'Absent', CANCELLED: 'Cancell
 const statusIcons = { PRESENT: CheckIcon, ABSENT: XMarkIcon, CANCELLED: MinusIcon, UNMARKED: null };
 
 export function TodayTimeline({ now }: { now: Date }) {
+  const { profile } = useSemester();
   const { sessions: classes, updateSessionStatus } = useAttendance();
   const { sessions: work, updateSession } = useWorkSessions();
   const { tasks } = useTasks();
@@ -66,7 +67,7 @@ export function TodayTimeline({ now }: { now: Date }) {
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={displayedDate} initial={reduced ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0, y: -5 }} transition={{ duration: .18 }}>
           {events.length === 0 ? (
-            <div className="empty-state"><CalendarDaysIcon aria-hidden="true" /><p>No classes or study sessions this day.</p><p>A good day to catch up or take a break.</p></div>
+            <div className="empty-state"><CalendarDaysIcon aria-hidden="true" /><p>{profile.timetable.length ? 'No classes or study sessions this day.' : 'No classes or study sessions added for this day.'}</p><p>{profile.timetable.length ? 'A good day to catch up or take a break.' : <Link href="/subjects" className="section-link">Add a class from its subject register ↗</Link>}</p></div>
           ) : (
             <div className="timeline-list">
               {events.map((event, index) => {
@@ -74,7 +75,7 @@ export function TodayTimeline({ now }: { now: Date }) {
                 const isNow = displayedDate === today && current >= event.start && current < event.end;
                 const recorded = s ? s.status !== 'UNMARKED' : event.workSession?.status === 'COMPLETED';
                 const showActions = !recorded || expanded.has(event.id);
-                const subject = s ? SUBJECTS.find(sub => sub.code === s.subjectCode) : null;
+                const subject = s ? profile.subjects.find(sub => sub.code === s.subjectCode) : null;
                 const title = s ? subject?.name ?? s.subjectCode : tasks.find(t => t.id === event.workSession?.task_id)?.title ?? 'Study session';
                 const StatusIcon = s ? statusIcons[s.status] : CheckIcon;
                 return (

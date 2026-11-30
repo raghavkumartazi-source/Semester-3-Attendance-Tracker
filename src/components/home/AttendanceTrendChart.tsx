@@ -2,15 +2,17 @@
 
 import { useId, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { motion, useInView, useReducedMotion } from 'framer-motion';
+import { useSemester } from '../SemesterProvider';
 import { Session } from '@/lib/types';
 import { timeUtils } from '@/lib/timeUtils';
-import { attendanceInRange, dateLabel, offsetDate, recordedAttendanceHistory, trendGeometry } from '../charts/attendance-chart-data';
+import { attendanceWindowEnd, attendanceInRange, dateLabel, offsetDate, recordedAttendanceHistory, trendGeometry } from '../charts/attendance-chart-data';
 import '../charts/attendance-charts.css';
 
 const ranges = [{ label: '7D', days: 7 }, { label: '30D', days: 30 }, { label: '90D', days: 90 }, { label: 'All', days: null }] as const;
 const ease = [.22, 1, .36, 1] as const;
 
 export function AttendanceTrendChart({ sessions }: { sessions: Session[] }) {
+  const { profile } = useSemester();
   const root = useRef<HTMLElement>(null);
   const visible = useInView(root, { amount: .15 });
   const revealed = useInView(root, { once: true, amount: .15 });
@@ -18,7 +20,7 @@ export function AttendanceTrendChart({ sessions }: { sessions: Session[] }) {
   const id = useId().replace(/:/g, '');
   const [range, setRange] = useState<number | null>(30);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const today = timeUtils.getLocalISODate();
+  const today = attendanceWindowEnd(sessions, timeUtils.getLocalISODate(), profile.endDate);
   const history = useMemo(() => recordedAttendanceHistory(sessions, today), [sessions, today]);
   const data = useMemo(() => attendanceInRange(history, today, range), [history, range, today]);
   const start = range === null ? history[0]?.date ?? today : offsetDate(today, 1 - range);

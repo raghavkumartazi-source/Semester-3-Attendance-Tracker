@@ -21,6 +21,12 @@ export function offsetDate(date: string, days: number) {
   return timeUtils.getLocalISODate(value);
 }
 
+/** Keep an archived chart on its final teaching days, including any later make-up classes. */
+export function attendanceWindowEnd(sessions: Session[], today: string, semesterEnd: string) {
+  if (today <= semesterEnd) return today;
+  return sessions.reduce((end, session) => session.date <= today && session.date > end ? session.date : end, semesterEnd);
+}
+
 /** Build the cumulative history before applying a display range. */
 export function recordedAttendanceHistory(sessions: Session[], today: string): AttendanceDay[] {
   const byDate = new Map<string, { present: number; absent: number }>();

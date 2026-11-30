@@ -4,6 +4,7 @@ import { createContext, useContext, useState, useEffect, useCallback, ReactNode 
 import { WorkSession } from '@/lib/types';
 import { workSessionStorage } from '@/lib/workSessionStorage';
 import { workSessionSync } from '@/lib/workSessionSync';
+import { useTasks } from './TaskProvider';
 import { useAttendance } from './AttendanceProvider';
 
 interface SessionContextType {
@@ -20,6 +21,7 @@ interface SessionContextType {
 const WorkSessionContext = createContext<SessionContextType | null>(null);
 
 export function WorkSessionProvider({ children }: { children: ReactNode }) {
+  const { tasks } = useTasks();
   const [sessions, setSessions] = useState<WorkSession[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
   
@@ -275,7 +277,7 @@ export function WorkSessionProvider({ children }: { children: ReactNode }) {
 
   return (
     <WorkSessionContext.Provider value={{
-      sessions: sessions.filter(s => !s.deleted_at),
+      sessions: sessions.filter(s => !s.deleted_at && (!s.task_id || tasks.some(task => task.id === s.task_id))),
       addSession,
       updateSession,
       deleteSession,

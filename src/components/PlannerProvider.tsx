@@ -15,6 +15,7 @@ import {
 import { plannerStorage } from '@/lib/plannerStorage';
 import { plannerSync } from '@/lib/plannerSync';
 import { useAttendance } from './AttendanceProvider';
+import { useSemester } from './SemesterProvider';
 import { 
   generateReverseCountdownPlan, 
   getNextReviewDate, 
@@ -80,6 +81,7 @@ interface PlannerContextType {
 const PlannerContext = createContext<PlannerContextType | null>(null);
 
 export function PlannerProvider({ children }: { children: ReactNode }) {
+  const { profile: { subjects } } = useSemester();
   const [topics, setTopics] = useState<SyllabusTopic[]>([]);
   const [coverage, setCoverage] = useState<TopicCoverage[]>([]);
   const [exams, setExams] = useState<ExamSchedule[]>([]);
@@ -446,9 +448,17 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
     });
   }, [user]);
 
+  // Scope the presented records, while keeping the complete collection for storage and sync.
+  const inSemester = useCallback((row: { subject_code: string; deleted_at?: string | null }) =>
+    !row.deleted_at && subjects.some(subject => subject.code === row.subject_code), [subjects]);
+  const semesterTopics = topics.filter(inSemester);
+  const semesterPapers = pastPapers.filter(inSemester);
+  const topicIds = new Set(semesterTopics.map(topic => topic.id));
+  const paperIds = new Set(semesterPapers.map(paper => paper.id));
+
   // Computed
   const getReverseCountdownPlan = useCallback((subjectCode: string): ReverseCountdownPlan | null => {
-    const config = plannerConfigs.find(c => c.subject_code === subjectCode);
+    const config = plannerConfigs.find(c => c.subject_code === subjectCode && inSemester(c));
     const subjectExams = exams.filter(e => e.subject_code === subjectCode && !e.deleted_at);
     const endsemExam = subjectExams.find(e => e.exam_type === 'ENDSEM');
     
@@ -462,16 +472,17 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
       config,
       studySessions
     );
-  }, [topics, coverage, exams, plannerConfigs, studySessions]);
+  }, [topics, coverage, exams, plannerConfigs, studySessions, inSemester]);
 
   const getNextReview = useCallback((topicId: string): Date | null => {
-    const cov = coverage.find(c => c.topic_id === topicId);
+    if (!topics.some(topic => topic.id === topicId && inSemester(topic))) return null;
+    const cov = coverage.find(c => c.topic_id === topicId && !c.deleted_at);
     if (!cov) return null;
     return getNextReviewDate(cov);
-  }, [coverage]);
+  }, [coverage, topics, inSemester]);
 
   const getTopicPriority = useCallback((topicId: string): number => {
-    const topic = topics.find(t => t.id === topicId && !t.deleted_at);
+    const topic = topics.find(t => t.id === topicId && inSemester(t));
     const cov = coverage.find(c => c.topic_id === topicId);
     const config = topic ? plannerConfigs.find(c => c.subject_code === topic.subject_code) : null;
     const endsemExam = topic ? exams.find(e => e.subject_code === topic.subject_code && e.exam_type === 'ENDSEM' && !e.deleted_at) : null;
@@ -483,33 +494,37 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
     const daysUntilExam = Math.ceil((targetDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
     
     return calculateTopicPriority(topic, cov, daysUntilExam);
-  }, [topics, coverage, plannerConfigs, exams]);
+  }, [topics, coverage, plannerConfigs, exams, inSemester]);
 
   const getTodayPlan = useCallback((subjectCode?: string): DailyStudyPlan[] => {
     const today = new Date().toISOString().split('T')[0];
     return dailyPlans.filter(p => 
-      p.plan_date === today && !p.deleted_at &&
+      p.plan_date === today && inSemester(p) &&
       p.status !== 'COMPLETED' && 
       p.status !== 'SKIPPED' &&
       (!subjectCode || p.subject_code === subjectCode)
     ).sort((a, b) => a.priority - b.priority);
-  }, [dailyPlans]);
+  }, [dailyPlans, inSemester]);
 
   const getUpcomingExams = useCallback((days: number = 30): ExamSchedule[] => {
     const today = new Date();
     const future = new Date(today.getTime() + days * 24 * 60 * 60 * 1000);
     return exams.filter(e => {
       const examDate = new Date(e.exam_date);
-      return !e.deleted_at && examDate >= today && examDate <= future && e.is_confirmed;
+      return inSemester(e) && examDate >= today && examDate <= future && e.is_confirmed;
     }).sort((a, b) => new Date(a.exam_date).getTime() - new Date(b.exam_date).getTime());
-  }, [exams]);
+  }, [exams, inSemester]);
 
   return (
     <PlannerContext.Provider value={{
-      topics: topics.filter(t => !t.deleted_at), coverage,
-      exams: exams.filter(e => !e.deleted_at),
-      pastPapers: pastPapers.filter(p => !p.deleted_at), practice,
-      dailyPlans: dailyPlans.filter(p => !p.deleted_at), studySessions, plannerConfigs,
+      topics: semesterTopics,
+      coverage: coverage.filter(row => !row.deleted_at && topicIds.has(row.topic_id)),
+      exams: exams.filter(inSemester),
+      pastPapers: semesterPapers,
+      practice: practice.filter(row => !row.deleted_at && paperIds.has(row.paper_id)),
+      dailyPlans: dailyPlans.filter(inSemester),
+      studySessions: studySessions.filter(inSemester),
+      plannerConfigs: plannerConfigs.filter(inSemester),
       addTopic, updateTopic, deleteTopic,
       upsertCoverage,
       addExam, updateExam, deleteExam,

@@ -6,6 +6,7 @@ import { marksStorage } from '@/lib/marksStorage';
 import { marksSync } from '@/lib/marksSync';
 import { calculateSubjectMarksSummary, calculateOverallGradeSummary } from '@/lib/calculations';
 import { useAttendance } from './AttendanceProvider';
+import { useSemester } from './SemesterProvider';
 
 interface MarksContextType {
   components: MarkComponent[];
@@ -28,6 +29,7 @@ interface MarksContextType {
 const MarksContext = createContext<MarksContextType | null>(null);
 
 export function MarksProvider({ children }: { children: ReactNode }) {
+  const { profile: { subjects } } = useSemester();
   const [components, setComponents] = useState<MarkComponent[]>([]);
   const [gradeConfigs, setGradeConfigs] = useState<SubjectGradeConfig[]>([]);
   const [scenarios, setScenarios] = useState<GradeScenario[]>([]);
@@ -342,29 +344,30 @@ export function MarksProvider({ children }: { children: ReactNode }) {
 
 
   const getSubjectSummary = useCallback((subjectCode: string): SubjectMarksSummary | null => {
+    if (!subjects.some(subject => subject.code === subjectCode)) return null;
     const subjectComponents = components.filter(c => c.subject_code === subjectCode && !c.deleted_at);
     if (subjectComponents.length === 0) return null;
-    const gradeConfig = gradeConfigs.find(c => c.subject_code === subjectCode) || null;
+    const gradeConfig = gradeConfigs.find(c => c.subject_code === subjectCode && !c.deleted_at) || null;
     return calculateSubjectMarksSummary(subjectComponents, gradeConfig);
-  }, [components, gradeConfigs]);
+  }, [components, gradeConfigs, subjects]);
 
   const getOverallSummary = useCallback((): OverallGradeSummary => {
     const summaries: SubjectMarksSummary[] = [];
-    for (const subject of components.reduce((acc, c) => {
-      if (!acc.includes(c.subject_code)) acc.push(c.subject_code);
-      return acc;
-    }, [] as string[])) {
-      const summary = getSubjectSummary(subject);
+    for (const subject of subjects) {
+      const summary = getSubjectSummary(subject.code);
       if (summary) summaries.push(summary);
     }
     return calculateOverallGradeSummary(summaries);
-  }, [components, getSubjectSummary]);
+  }, [subjects, getSubjectSummary]);
+
+  const inSemester = (row: { subject_code: string; deleted_at?: string | null }) =>
+    !row.deleted_at && subjects.some(subject => subject.code === row.subject_code);
 
   return (
     <MarksContext.Provider value={{
-      components: components.filter(c => !c.deleted_at),
-      gradeConfigs,
-      scenarios: scenarios.filter(s => !s.deleted_at),
+      components: components.filter(inSemester),
+      gradeConfigs: gradeConfigs.filter(inSemester),
+      scenarios: scenarios.filter(inSemester),
       addComponent,
       updateComponent,
       deleteComponent,

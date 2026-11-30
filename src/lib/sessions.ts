@@ -1,13 +1,14 @@
 import { Session, TimetableSlot } from './types';
-import { TIMETABLE, SEMESTER_START, SEMESTER_END } from './config';
+import { CURRENT_SEMESTER, SEMESTERS, type SemesterProfile } from './config';
 
 /**
  * Generate all sessions for the semester based on the weekly timetable.
  */
-export function generateSemesterSessions(): Session[] {
+export function generateSemesterSessions(profile: SemesterProfile = SEMESTERS[CURRENT_SEMESTER]): Session[] {
   const sessions: Session[] = [];
-  const start = new Date(SEMESTER_START);
-  const end = new Date(SEMESTER_END);
+  if (!profile.startDate || !profile.endDate || !profile.timetable.length) return sessions;
+  const start = parseDate(profile.startDate);
+  const end = parseDate(profile.endDate);
 
   // Iterate over every day in the semester
   const current = new Date(start);
@@ -15,7 +16,7 @@ export function generateSemesterSessions(): Session[] {
     const dayOfWeek = current.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
 
     // Get all slots for this day
-    const daySlots = TIMETABLE.filter(slot => slot.day === dayOfWeek);
+    const daySlots = profile.timetable.filter(slot => slot.day === dayOfWeek);
 
     for (const slot of daySlots) {
       const dateStr = formatDate(current);
@@ -61,9 +62,9 @@ export function parseDate(dateStr: string): Date {
 /**
  * Get today's weekday name.
  */
-export function getTodaySlots(): TimetableSlot[] {
+export function getTodaySlots(profile: SemesterProfile = SEMESTERS[CURRENT_SEMESTER]): TimetableSlot[] {
   const today = new Date().getDay();
-  return TIMETABLE.filter(slot => slot.day === today);
+  return profile.timetable.filter(slot => slot.day === today);
 }
 
 /**

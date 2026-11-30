@@ -6,7 +6,7 @@ import { useId, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
 import '../planning-pages.css';
-import { SUBJECTS } from '@/lib/config';
+import { useSemester } from '@/components/SemesterProvider';
 import { usePlanner } from '@/components/PlannerProvider';
 import Dialog from '@/components/Dialog';
 import StudyImages from '@/components/StudyImages';
@@ -68,6 +68,7 @@ const DEFAULT_PLAN_PREFERENCES = {
 };
 
 export default function PlannerPage() {
+  const { profile: { subjects } } = useSemester();
   const formId = useId();
   const reducedMotion = useReducedMotion();
   const { 
@@ -87,7 +88,7 @@ export default function PlannerPage() {
     isLoaded 
   } = usePlanner();
 
-  const [selectedSubject, setSelectedSubject] = useState(SUBJECTS[0]?.code || '');
+  const [selectedSubject, setSelectedSubject] = useState(subjects[0]?.code || '');
   const [activeTab, setActiveTab] = useState<'DASHBOARD' | 'SYLLABUS' | 'PLAN'>('DASHBOARD');
   const [showPlanSettings, setShowPlanSettings] = useState(false);
   const [planPreferences, setPlanPreferences] = useState(DEFAULT_PLAN_PREFERENCES);
@@ -168,7 +169,7 @@ export default function PlannerPage() {
       <div className="planning-subject-block">
         <p id={`${formId}-subject-selector`} className="planning-section-kicker">Subject</p>
         <div role="group" aria-labelledby={`${formId}-subject-selector`} className="planning-subject-rail">
-          {SUBJECTS.map((subject) => (
+          {subjects.map((subject) => (
             <button
               key={subject.code}
               type="button"
@@ -218,7 +219,7 @@ export default function PlannerPage() {
               <div className="planning-empty glass-panel p-8 text-center">
                 <span className="planning-empty-icon"><CalendarIcon aria-hidden="true" /></span>
                 <h3>Your next milestone starts here</h3>
-                <p>Add an exam for {SUBJECTS.find(subject => subject.code === selectedSubject)?.shortName} to see how much time you have.</p>
+                <p>Add an exam for {subjects.find(subject => subject.code === selectedSubject)?.shortName} to see how much time you have.</p>
                 <LiquidButton type="button"
                   onClick={() => {
                     setEditingExam(null);
@@ -625,7 +626,7 @@ export default function PlannerPage() {
               <h3 className="text-xl font-medium text-white">Study plan settings</h3>
               <button type="button" aria-label="Close study plan settings" onClick={() => setShowPlanSettings(false)} className="planning-icon-action glass-control"><XCircleIcon aria-hidden="true" /></button>
             </div>
-            <p className="planning-card-caption mb-6">A realistic pace for {SUBJECTS.find(subject => subject.code === selectedSubject)?.shortName}, with time left to revise.</p>
+            <p className="planning-card-caption mb-6">A realistic pace for {subjects.find(subject => subject.code === selectedSubject)?.shortName}, with time left to revise.</p>
             <form className="space-y-5" onSubmit={event => {
               event.preventDefault();
               if (!upcomingEndsemExams.some(exam => exam.exam_date === planPreferences.target_exam_date)) return;

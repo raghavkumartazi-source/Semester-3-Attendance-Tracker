@@ -2,14 +2,19 @@
 export const dynamic = 'force-dynamic';
 import { useState, useRef } from 'react';
 import { useAttendance } from '@/components/AttendanceProvider';
+import { useSemester } from '@/components/SemesterProvider';
+import { SEMESTERS } from '@/lib/config';
 import AuthScreen from '@/components/AuthScreen';
 import { loadPlannerPreferences, savePlannerPreferences, validatePlannerPreferences, DEFAULT_PLANNER_PREFERENCES, PlannerPreferences } from '@/lib/plannerPreferences';
 import { ExportReportButton } from '@/components/ExportReportButton';
 import '../utility-pages.css';
 
 export default function SettingsPage() {
+  const { semester, setSemester } = useSemester();
   const { resetAll, exportData, importData, user, syncStatus, lastSynced, signOut, syncNow } = useAttendance();
   const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [resetError, setResetError] = useState('');
   const [importStatus, setImportStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -70,8 +75,21 @@ export default function SettingsPage() {
     <div className="settings-page space-y-7">
       <div className="page-header mb-2">
         <h1>Settings</h1>
-        <p className="page-subtitle">Your account, study preferences and backups.</p>
+        <p className="page-subtitle">Your semester, account and study preferences.</p>
       </div>
+
+      <section aria-labelledby="semester-heading">
+        <h2 id="semester-heading" className="mb-3 text-lg font-medium">Academic semester</h2>
+        <div className="semester-options">
+          {([SEMESTERS[4], SEMESTERS[3]]).map(term => (
+            <button type="button" key={term.number} aria-pressed={semester === term.number}
+              onClick={() => setSemester(term.number)} disabled={resetting}>
+              <strong>Semester {term.number}</strong>
+              <small>{term.academicYear} · {term.term}</small>
+            </button>
+          ))}
+        </div>
+      </section>
 
       {/* Authentication & Cloud Sync */}
       <AuthScreen 
@@ -209,7 +227,7 @@ export default function SettingsPage() {
         >
           <div>
             <p className="text-sm font-bold tracking-wide text-white drop-shadow-sm">Export Data</p>
-            <p className="text-[11px] text-white/50 mt-0.5">Download attendance as JSON backup</p>
+            <p className="text-[11px] text-white/50 mt-0.5">Download attendance for both semesters</p>
           </div>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-white/40">
             <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
@@ -254,39 +272,50 @@ export default function SettingsPage() {
             onClick={() => setShowResetConfirm(true)}
             className="w-full rounded-[18px] border border-red-500/15 bg-red-500/[0.04] px-5 py-4 text-left transition-all hover:bg-red-500/10 hover:border-red-500/25"
           >
-            <p className="text-sm font-bold text-red-400">Reset All Data</p>
-            <p className="text-[11px] text-red-400/60 mt-0.5">Clear all attendance records permanently</p>
+            <p className="text-sm font-bold text-red-400">Reset Semester {semester} attendance</p>
+            <p className="text-[11px] text-red-400/60 mt-0.5">Clear marks of presence, absence and extra classes for this term.</p>
           </button>
         ) : (
           <div className="glass-surface rounded-[18px] border-red-500/20 p-5 space-y-4">
             <div>
               <p className="text-sm font-bold text-red-400">Are you absolutely sure?</p>
               <p className="text-[11px] text-white/60 mt-1">
-                This will delete all sessions and attendance markings. Make sure you have exported a backup first.
+                This will erase Semester {semester} attendance. Export a backup first if you want to keep a copy.
                 {user && (
                   <span className="block mt-2 font-semibold text-red-300">
-                    Warning: Cloud sync is active. This will also delete your cloud records.
+                    This also clears attendance for this term from your account.
                   </span>
                 )}
               </p>
             </div>
             <div className="flex items-center gap-3">
               <button
-                onClick={() => setShowResetConfirm(false)}
+                disabled={resetting}
+                onClick={() => { setShowResetConfirm(false); setResetError(''); }}
                 className="flex-1 rounded-[12px] glass-control px-4 py-2.5 text-xs font-semibold text-white/60 hover:text-white"
               >
                 Cancel
               </button>
               <button
-                onClick={() => {
-                  resetAll(true);
-                  setShowResetConfirm(false);
+                disabled={resetting}
+                onClick={async () => {
+                  setResetting(true);
+                  setResetError('');
+                  try {
+                    await resetAll(true);
+                    setShowResetConfirm(false);
+                  } catch {
+                    setResetError('Couldn’t finish the reset. Check your connection and try again.');
+                  } finally {
+                    setResetting(false);
+                  }
                 }}
                 className="flex-1 rounded-[14px] bg-red-500/20 border border-red-500/40 px-4 py-2.5 text-xs font-bold text-red-100 hover:bg-red-500/30 transition-all shadow-[0_0_15px_rgba(239,68,68,0.2)]"
               >
-                Yes, Reset All
+                {resetting ? 'Resetting…' : `Reset Semester ${semester}`}
               </button>
             </div>
+            {resetError && <p role="alert" className="mt-3 text-sm text-red-300">{resetError}</p>}
           </div>
         )}
       </div>

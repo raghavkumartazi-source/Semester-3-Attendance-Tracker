@@ -6,6 +6,7 @@ import { DAY_SHORT, MONTH_SHORT } from '@/lib/config';
 import { getSubjectAttendance, formatPercentage } from '@/lib/calculations';
 import { parseDate, formatDate } from '@/lib/sessions';
 import Link from 'next/link';
+import { useSemester } from './SemesterProvider';
 import StatusPopover from './StatusPopover';
 import { STATUS_DISPLAY } from '@/lib/uiUtils';
 import SubjectCard from './SubjectCard';
@@ -18,6 +19,7 @@ interface Props {
 }
 
 export default function MasterRegister({ subjects, sessions, onMarkAttendance }: Props) {
+  const { semester } = useSemester();
   const scrollRef = useRef<HTMLDivElement>(null);
   const todayColRef = useRef<HTMLDivElement>(null);
   const [activePopover, setActivePopover] = useState<string | null>(null);
@@ -151,7 +153,7 @@ export default function MasterRegister({ subjects, sessions, onMarkAttendance }:
       <section className="attendance-overview" aria-label="Semester attendance summary" data-page-reveal>
         <div className="attendance-overview-top">
           <div>
-            <p className="attendance-overview-eyebrow">Semester III · Overall attendance</p>
+            <p className="attendance-overview-eyebrow">Semester {semester} · Overall attendance</p>
             <p className="attendance-overview-number">{overallConducted === 0 ? '—' : overallPercentage}</p>
           </div>
           <span className="attendance-target-badge"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="4" /><circle cx="12" cy="12" r="1" /></svg>75% target</span>

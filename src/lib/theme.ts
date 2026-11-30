@@ -14,6 +14,15 @@ export const SUBJECT_COLORS: Record<string, string> = {
   'MA-201': '#eec39f',
   'MO-201': '#dfaab6',
   'HLM': '#d4c1e5',
+  'EC-204': '#eab5b1',
+  'EC-211': '#add5ce',
+  'EC-241': '#abc6df',
+  'EC-271': '#e4b39d',
+  'EC-272': '#c5b0d8',
+  'EC-273': '#bad8c7',
+  'EC-291': '#dfaab6',
+  'ME-101': '#e7ce9d',
+  'ME-105': '#d0b9a7',
 };
 
 /** Subject emoji map. */
@@ -26,6 +35,15 @@ export const SUBJECT_EMOJIS: Record<string, string> = {
   'MA-201': '📐',
   'MO-201': '🧪',
   'HLM': '📚',
+  'EC-204': '⚡',
+  'EC-211': '📡',
+  'EC-241': '🌊',
+  'EC-271': '🔬',
+  'EC-272': '💡',
+  'EC-273': '📻',
+  'EC-291': '🧰',
+  'ME-101': '⚙️',
+  'ME-105': '🛠️',
 };
 
 /** Time-of-day ambient colors for background. */

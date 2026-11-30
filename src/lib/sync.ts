@@ -13,21 +13,20 @@ export const syncRepo = {
    * Fetch all cloud records for a user.
    */
   async fetchCloudRecords(userId: string): Promise<CloudRecord[]> {
-    const { data, error } = await supabase
-      .from('attendance_records')
-      .select('*')
-      .eq('user_id', userId);
-
-    if (error) {
-      console.warn('Supabase fetch failed:', {
-        message: error.message,
-        details: error.details,
-        hint: error.hint,
-        code: error.code
-      });
-      throw error;
+    const records: CloudRecord[] = [];
+    const pageSize = 500;
+    let cursor: string | undefined;
+    for (;;) {
+      let query = supabase.from('attendance_records').select('*').eq('user_id', userId)
+        .order('session_id', { ascending: true }).limit(pageSize);
+      if (cursor) query = query.gt('session_id', cursor);
+      const { data, error } = await query;
+      if (error) throw error;
+      if (!data?.length) return records;
+      records.push(...data);
+      if (data.length < pageSize) return records;
+      cursor = data[data.length - 1].session_id;
     }
-    return data || [];
   },
 
   /**

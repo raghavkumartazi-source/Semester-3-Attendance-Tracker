@@ -2,11 +2,14 @@
 
 import { useEffect, useRef } from 'react';
 import { createScope, createTimeline, stagger } from 'animejs';
+import { useSemester } from '../SemesterProvider';
+import { parseDate } from '@/lib/sessions';
 import { timeUtils } from '@/lib/timeUtils';
 import { SemesterInstrument } from '../ui/SemesterInstrument';
 import { LiquidButton } from '../ui/LiquidButton';
 
 export function TodayHeader({ now }: { now: Date }) {
+  const { profile } = useSemester();
   const root = useRef<HTMLElement>(null);
   useEffect(() => {
     const scope = createScope({ root, mediaQueries: { reduced: '(prefers-reduced-motion: reduce)' } }).add(self => {
@@ -18,7 +21,7 @@ export function TodayHeader({ now }: { now: Date }) {
     });
     return () => scope.revert();
   }, []);
-  const progress = timeUtils.getSemesterProgress(now);
+  const progress = timeUtils.getSemesterProgress(now, profile);
   return (
     <header ref={root} className="today-intro">
       <div className="greeting-row">
@@ -28,14 +31,19 @@ export function TodayHeader({ now }: { now: Date }) {
       <section className="semester-hero" aria-label={`Semester ${Math.round(progress.percentage)} percent complete`}>
         <div className="hero-grain" aria-hidden="true" />
         <div className="hero-copy">
-          <span className="hero-kicker"><span /> Your semester, in motion</span>
-          <h2>One day closer.<br /><span>You’ve got this.</span></h2>
+          <span className="hero-kicker"><span /> Semester {profile.number} · {profile.academicYear}</span>
+          <h2>{progress.daysUntilStart ? <>Get set for<br /><span>Semester {profile.number}.</span></> : progress.percentage === 100 ? <>Semester {profile.number}<br /><span>in review.</span></> : <>One day closer.<br /><span>You’ve got this.</span></>}</h2>
           <LiquidButton href="/planner" variant="quiet" className="hero-link" aria-label="Plan what’s next">Plan what’s next <span aria-hidden="true">↗</span></LiquidButton>
         </div>
         <SemesterInstrument percentage={progress.percentage} currentDay={progress.currentDay} totalDays={progress.totalDays} className="semester-instrument" />
         <div className="hero-footer">
-          <span>Day {progress.currentDay} of {progress.totalDays}</span>
-          <span>{Math.max(0, progress.totalDays - progress.currentDay)} days to go</span>
+          {progress.daysUntilStart ? <>
+            <span>Classes start {parseDate(profile.startDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
+            <span>In {progress.daysUntilStart} {progress.daysUntilStart === 1 ? 'day' : 'days'}</span>
+          </> : <>
+            <span>Day {progress.currentDay} of {progress.totalDays}</span>
+            <span>{progress.percentage === 100 ? 'Teaching period complete' : `${progress.totalDays - progress.currentDay} days to go`}</span>
+          </>}
         </div>
         <div className="hero-term-track" role="progressbar" aria-label="Semester progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress.percentage)}>
           <span style={{ width: `${progress.percentage}%` }} />

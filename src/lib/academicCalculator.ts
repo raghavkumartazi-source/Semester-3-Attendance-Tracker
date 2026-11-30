@@ -1,3 +1,6 @@
+import type { SemesterNumber } from './config';
+import type { Subject } from './types';
+
 // IIT (BHU) UG Ordinances, Appendix 7: 2014–15 onwards.
 // https://www.iitbhu.ac.in/contents/institute/dean/doaa/doc/ordinance_appendix-7.pdf
 export const CALCULATOR_GRADES = {
@@ -54,4 +57,55 @@ export function readCalculatorDraft(raw: string): CalculatorDraft | null {
         (course ? typeof row.grade === 'string' && (row.grade === '' || row.grade === 'EXCLUDED' || Object.hasOwn(CALCULATOR_GRADES, row.grade)) : typeof row.spi === 'string' && row.spi.length <= 30));
     return data?.version === 1 && validRows(data.courses, true) && validRows(data.semesters, false) ? data : null;
   } catch { return null; }
+}
+
+type CalculatorMode = 'spi' | 'cgpa';
+
+function draftKey(semester: SemesterNumber, mode: CalculatorMode) {
+  return mode === 'spi' ? `semester-spi-v1-${semester}` : 'cumulative-gpa-v1';
+}
+
+export function semesterSPIRowId(semester: SemesterNumber) {
+  // Keep the identifier used by previously transferred Semester 3 results.
+  return semester === 3 ? 'current-spi' : `semester-${semester}-spi`;
+}
+
+export function initialCalculatorDraft(semester: SemesterNumber, subjects: Subject[], savedCredits: Record<string, number>): CalculatorDraft {
+  const courses = subjects.map(subject => {
+    const credits = savedCredits[subject.code] ?? subject.credits;
+    return {
+      id: subject.code, name: `${subject.code} · ${subject.name}`,
+      credits: credits !== undefined && credits > 0 ? String(credits) : '', grade: '' as const,
+    };
+  });
+  const semesters = Array.from({ length: semester - 1 }, (_, i) => ({
+    id: i === 2 ? semesterSPIRowId(3) : `semester-${i + 1}`,
+    name: `Semester ${i + 1}`, credits: '', spi: '',
+  }));
+  return { version: 1, courses, semesters };
+}
+
+export function loadCalculatorDraft(storage: Pick<Storage, 'getItem'>, semester: SemesterNumber, initial: CalculatorDraft) {
+  let unreadable = false;
+  function read(key: string) {
+    const raw = storage.getItem(key);
+    if (raw === null) return null;
+    const draft = readCalculatorDraft(raw);
+    if (!draft) unreadable = true;
+    return draft;
+  }
+  const spi = read(draftKey(semester, 'spi'));
+  const cgpa = read(draftKey(semester, 'cgpa'));
+  const legacy = (!cgpa || (semester === 3 && !spi)) ? read(CALCULATOR_STORAGE_KEY) : null;
+  const courses = spi?.courses ?? (semester === 3 ? legacy?.courses : undefined) ?? initial.courses;
+  const semesters = (cgpa?.semesters ?? legacy?.semesters ?? initial.semesters).map(row =>
+    row.id === 'current-spi' && row.name === 'Current semester' ? { ...row, name: 'Semester 3' } : row
+  );
+  return { draft: { version: 1 as const, courses, semesters }, restored: Boolean(spi || cgpa || legacy), unreadable };
+}
+
+export function saveCalculatorDraft(storage: Pick<Storage, 'setItem'>, semester: SemesterNumber, mode: CalculatorMode, draft: CalculatorDraft) {
+  // Separate keys let changes to one semester’s SPI leave other courses and cumulative history intact.
+  const entry = mode === 'spi' ? { ...draft, semesters: [] } : { ...draft, courses: [] };
+  storage.setItem(draftKey(semester, mode), JSON.stringify(entry));
 }

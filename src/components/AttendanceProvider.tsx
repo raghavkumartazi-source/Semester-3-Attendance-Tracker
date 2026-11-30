@@ -1,11 +1,12 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from 'react';
 import { Session, AttendanceStatus } from '@/lib/types';
 import { storage } from '@/lib/storage';
 import { User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { syncRepo, CloudRecord } from '@/lib/sync';
+import { useSemester } from './SemesterProvider';
 import { parseExtraSessionId } from '@/lib/sessions';
 import { emitParticle } from '@/lib/backgroundParticles';
 import UndoToast from './UndoToast';
@@ -31,6 +32,10 @@ interface AttendanceContextType {
 const AttendanceContext = createContext<AttendanceContextType | null>(null);
 
 export function AttendanceProvider({ children }: { children: ReactNode }) {
+  const { profile } = useSemester();
+  const subjectCodes = useMemo(() => new Set(profile.subjects.map(subject => subject.code)), [profile]);
+  const syncGeneration = useRef(0);
+  const invalidateSync = useCallback(() => { syncGeneration.current++; }, []);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
   
@@ -46,6 +51,8 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
     status: AttendanceStatus;
     previousStatus: AttendanceStatus;
   } | null>(null);
+
+  const visibleSessions = useMemo(() => sessions.filter(session => subjectCodes.has(session.subjectCode)), [sessions, subjectCodes]);
 
   // 1. Initial Load from LocalStorage
   useEffect(() => {
@@ -69,14 +76,17 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // 3. Full Sync Logic
-  const performFullSync = useCallback(async (currentUser: User, currentSessions: Session[]) => {
+  const performFullSync = useCallback(async (currentUser: User) => {
+    const generation = ++syncGeneration.current;
     setSyncStatus('Syncing');
     
     try {
       const cloudRecords = await syncRepo.fetchCloudRecords(currentUser.id);
       
+      if (generation !== syncGeneration.current) return;
       let changed = false;
-      const newSessions = [...currentSessions];
+      // Local edits or an import can finish while the cloud request is in flight.
+      const newSessions = storage.load();
       const cloudMap = new Map<string, CloudRecord>();
       cloudRecords.forEach(cr => cloudMap.set(cr.session_id, cr));
       
@@ -133,10 +143,12 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
         await syncRepo.uploadLocalRecords(currentUser.id, recordsToUpload);
       }
       
+      if (generation !== syncGeneration.current) return;
       setSyncStatus('Synced');
       setSyncError('');
       setLastSynced(new Date());
     } catch (e) {
+      if (generation !== syncGeneration.current) return;
       console.warn('Full sync failed:', e);
       const error = e as { message?: string };
       if (typeof navigator !== 'undefined' && navigator.onLine) {
@@ -152,17 +164,17 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (user && isLoaded) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      performFullSync(user, sessions);
+      void performFullSync(user);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, isLoaded]); // Deliberately omitted 'sessions' to prevent loop on every local change
+    return invalidateSync;
+  }, [user, isLoaded, performFullSync, invalidateSync]);
 
   useEffect(() => {
     const handleFocus = () => {
-      if (user && isLoaded) performFullSync(user, sessions);
+      if (user && isLoaded) performFullSync(user);
     };
     const handleOnline = () => {
-      if (user && isLoaded) performFullSync(user, sessions);
+      if (user && isLoaded) performFullSync(user);
     };
     const handleOffline = () => setSyncStatus('Offline');
     
@@ -175,13 +187,13 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, [user, isLoaded, sessions, performFullSync]);
+  }, [user, isLoaded, performFullSync]);
 
   const syncNow = useCallback(async () => {
     if (user && isLoaded) {
-      await performFullSync(user, sessions);
+      await performFullSync(user);
     }
-  }, [user, isLoaded, sessions, performFullSync]);
+  }, [user, isLoaded, performFullSync]);
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
@@ -241,6 +253,7 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
   const addSession = useCallback((session: Session) => {
     const now = new Date().toISOString();
     setSessions(prev => {
+      if (prev.some(existing => existing.id === session.id)) return prev;
       const sessionWithTime = { ...session, updatedAt: now };
       const updated = [...prev, sessionWithTime];
       storage.save(updated);
@@ -262,15 +275,27 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   const resetAll = useCallback(async (clearCloud: boolean = false) => {
-    const fresh = storage.reset();
-    setSessions(fresh);
+    syncGeneration.current++;
     if (user && clearCloud) {
-       setSyncStatus('Syncing');
-       await supabase.from('attendance_records').delete().eq('user_id', user.id);
-       setSyncStatus('Synced');
-       setLastSynced(new Date());
+      setSyncStatus('Syncing');
+      // Scheduled and manual class IDs both embed the exact course code.
+      const patterns = profile.subjects.flatMap(({ code }) => [
+        `session_id.like.____-__-__-${code}-%`,
+        `session_id.like.extra|${code}|%`,
+      ]);
+      const { error } = await supabase.from('attendance_records').delete().eq('user_id', user.id).or(patterns.join(','));
+      if (error) {
+        setSyncStatus('Error');
+        setSyncError(error.message);
+        throw error;
+      }
+      setSyncStatus('Synced');
+      setLastSynced(new Date());
     }
-  }, [user]);
+    syncGeneration.current++;
+    setSessions(storage.reset(profile));
+    setToastState(null);
+  }, [user, profile]);
 
   const exportData = useCallback(() => {
     return storage.exportData(sessions);
@@ -281,7 +306,7 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
     if (result) {
       setSessions(result);
       if (user) {
-         performFullSync(user, result);
+         performFullSync(user);
       }
       return true;
     }
@@ -290,7 +315,7 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
 
   return (
     <AttendanceContext.Provider value={{
-      sessions,
+      sessions: visibleSessions,
       updateSessionStatus,
       addSession,
       resetAll,
@@ -305,7 +330,7 @@ export function AttendanceProvider({ children }: { children: ReactNode }) {
       signOut
     }}>
       {children}
-      {toastState && (
+      {toastState && subjectCodes.has(toastState.subjectCode) && (
         <UndoToast
           show={toastState.show}
           subjectCode={toastState.subjectCode}

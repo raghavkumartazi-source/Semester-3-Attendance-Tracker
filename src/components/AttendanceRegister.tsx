@@ -122,7 +122,7 @@ export default function AttendanceRegister({ subject, sessions, onMarkAttendance
         <div className="register-detail-copy">
           <p>{subject.code}</p>
           <h1>{subject.name}</h1>
-          <span className="register-course-meta">Lecture · Tutorial · Practical &nbsp; {ltp}</span>
+          <span className="register-course-meta">L–T–P {ltp}{subject.credits !== undefined && <> · {subject.credits} {subject.credits === 1 ? 'credit' : 'credits'}</>}</span>
         </div>
         <div className="register-detail-rate">
           <strong>{formatPercentage(percentage)}</strong>
@@ -136,21 +136,22 @@ export default function AttendanceRegister({ subject, sessions, onMarkAttendance
         <StatBox label="Absent" value={String(absent)} color="text-red-400 drop-shadow-sm" />
         <StatBox label="Recorded" value={String(totalConducted)} color="text-zinc-300 drop-shadow-sm" />
       </div>
-      <p className="register-next-step">{totalConducted === 0 ? 'Tap a class below to record attendance. Cancelled classes do not affect your percentage.' : needToAttend > 0 ? `Attend the next ${needToAttend} ${needToAttend === 1 ? 'class' : 'classes'} to reach 75%.` : canBunk > 0 ? `You can miss ${canBunk} ${canBunk === 1 ? 'class' : 'classes'} and stay at or above 75%.` : 'You’re at the threshold. Attend your next class to build a buffer.'}</p>
+      <p className="register-next-step">{sorted.length === 0 ? 'Add a class with its date and time to start your register.' : totalConducted === 0 ? 'Tap a class below to record attendance.' : needToAttend > 0 ? `Attend the next ${needToAttend} ${needToAttend === 1 ? 'class' : 'classes'} to reach 75%.` : canBunk > 0 ? `You can miss ${canBunk} ${canBunk === 1 ? 'class' : 'classes'} and stay at or above 75%.` : 'You’re at the threshold. Attend your next class to build a buffer.'}</p>
 
       {/* Register Navigation */}
       <div className="register-controls">
-          <button type="button" onClick={() => setShowExtraModal(true)} className="register-extra" aria-label={`Add extra class for ${subject.name}`}>
+          <button type="button" onClick={() => setShowExtraModal(true)} className="register-extra" aria-label={`Add class for ${subject.name}`}>
             <svg aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
-            Extra class
+            Add class
           </button>
-          <button type="button" onClick={scrollToStart} aria-label="Scroll register to semester start">Start</button>
+          {sorted.length > 0 && <><button type="button" onClick={scrollToStart} aria-label="Scroll register to semester start">Start</button>
           <button type="button" onClick={() => scrollBy(-1)} aria-label="Previous classes">‹</button>
           <button type="button" onClick={scrollToToday} className="register-today">Today</button>
-          <button type="button" onClick={() => scrollBy(1)} aria-label="Next classes">›</button>
+          <button type="button" onClick={() => scrollBy(1)} aria-label="Next classes">›</button></>}
       </div>
+      {sorted.length > 0 && <>
       <div className="register-guide" aria-label="Register legend">
         <span><i className="attendance-dot present" /><strong>P</strong> Present</span>
         <span><i className="attendance-dot absent" /><strong>A</strong> Absent</span>
@@ -226,7 +227,7 @@ export default function AttendanceRegister({ subject, sessions, onMarkAttendance
                     <span>{TYPE_SHORT[session.classType]}</span>
                     {session.isExtra && (
                       <span className="text-[7px] font-bold text-amber-400 leading-none mt-0.5 tracking-wider bg-amber-400/10 px-1 py-0.5 rounded-sm">
-                        ★ EXTRA
+                        ADDED
                       </span>
                     )}
                   </div>
@@ -272,6 +273,7 @@ export default function AttendanceRegister({ subject, sessions, onMarkAttendance
         </div>
       </div>
       
+      </>}
       {showExtraModal && (
         <AddExtraClassModal 
           subject={subject} 

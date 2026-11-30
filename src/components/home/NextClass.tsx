@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRef } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowUpRightIcon, ClockIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
-import { SUBJECTS } from '@/lib/config';
+import { useSemester } from '@/components/SemesterProvider';
 import { getOverallAttendance } from '@/lib/calculations';
 import { getFocusClass } from '@/lib/focusClass';
 import { useAttendance } from '../AttendanceProvider';
@@ -12,13 +12,14 @@ import AttendanceButtons from '../AttendanceButtons';
 import StudySculpture from '../ui/StudySculpture';
 
 export function NextClass({ now }: { now: Date }) {
+  const { profile } = useSemester();
   const { sessions, updateSessionStatus } = useAttendance();
   const reduced = useReducedMotion();
   const card = useRef<HTMLDivElement>(null);
   const restoreKeyboardFocus = useRef(false);
   const focus = getFocusClass(sessions, now);
   const session = focus?.session;
-  const subject = SUBJECTS.find(s => s.code === session?.subjectCode);
+  const subject = profile.subjects.find(s => s.code === session?.subjectCode);
   const attendance = session ? getOverallAttendance(sessions.filter(s => s.subjectCode === session.subjectCode)).percentage : null;
 
   return (
@@ -34,7 +35,7 @@ export function NextClass({ now }: { now: Date }) {
         }}>
           <div className={`focus-card${focus?.kind === 'current' ? ' is-current' : ''}`}>
             <div className="focus-card-top">
-              <span className="focus-kicker"><span className={focus?.kind === 'current' ? 'live-dot' : ''} />{focus?.label ?? 'A little breathing room'}</span>
+              <span className="focus-kicker"><span className={focus?.kind === 'current' ? 'live-dot' : ''} />{focus?.label ?? (profile.timetable.length ? 'A little breathing room' : 'Weekly timetable pending')}</span>
               {attendance !== null && <Link className="focus-attendance" href={`/subjects/${session?.subjectCode}`}>{Math.round(attendance)}% attendance<ArrowUpRightIcon aria-hidden="true" /></Link>}
             </div>
             {session && focus ? <>
@@ -52,7 +53,7 @@ export function NextClass({ now }: { now: Date }) {
                   updateSessionStatus(session.id, status);
                 }} />
               </div> : <Link href="/schedule" className="focus-schedule-link">See your weekly schedule<ArrowUpRightIcon aria-hidden="true" /></Link>}
-            </> : <div className="focus-free"><CheckCircleIcon aria-hidden="true" /><h2>You’re all set.</h2><p>Your schedule is clear. Make room for a little focus—or a well-earned break.</p><Link href="/tasks" className="focus-schedule-link">Choose a study goal<ArrowUpRightIcon aria-hidden="true" /></Link></div>}
+            </> : <div className="focus-free"><CheckCircleIcon aria-hidden="true" /><h2>{profile.timetable.length ? 'You’re all set.' : 'No upcoming class recorded.'}</h2><p>{profile.timetable.length ? 'Your schedule is clear.' : 'Add individual classes from their attendance registers while you wait for the weekly timetable.'}</p><Link href="/tasks" className="focus-schedule-link">Choose a study goal<ArrowUpRightIcon aria-hidden="true" /></Link></div>}
           </div>
         </motion.div>
       </AnimatePresence>

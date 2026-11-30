@@ -14,6 +14,7 @@ export interface Subject {
   code: string;
   name: string;
   shortName: string;
+  credits?: number;
   lectures: number;
   tutorials: number;
   practicals: number;

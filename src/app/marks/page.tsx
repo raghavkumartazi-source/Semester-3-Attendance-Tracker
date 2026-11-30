@@ -8,7 +8,7 @@ import Dialog from '@/components/Dialog';
 import AcademicCalculator from '@/components/AcademicCalculator';
 import { motion, useReducedMotion } from 'framer-motion';
 import '../planning-pages.css';
-import { SUBJECTS } from '@/lib/config';
+import { useSemester } from '@/components/SemesterProvider';
 import { useMarks } from '@/components/MarksProvider';
 import { 
   calculateTargetRequirements,
@@ -57,6 +57,7 @@ const GRADE_COLORS = {
 const readableDate = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 
 export default function MarksPage() {
+  const { profile: { subjects } } = useSemester();
   const formId = useId();
   const reducedMotion = useReducedMotion();
   const { 
@@ -75,7 +76,7 @@ export default function MarksPage() {
     isLoaded 
   } = useMarks();
 
-  const [selectedSubject, setSelectedSubject] = useState(SUBJECTS[0]?.code || '');
+  const [selectedSubject, setSelectedSubject] = useState(subjects[0]?.code || '');
   const [mode, setMode] = useState<'scorecard' | 'spi' | 'cgpa'>('scorecard');
   const [showAddComponent, setShowAddComponent] = useState(false);
   const [editingComponent, setEditingComponent] = useState<MarkComponent | null>(null);
@@ -84,6 +85,7 @@ export default function MarksPage() {
   const [editingScenario, setEditingScenario] = useState<GradeScenario | null>(null);
   const [scenarioAssumptions, setScenarioAssumptions] = useState<Record<string, number>>({});
 
+  const selectedCourse = subjects.find(subject => subject.code === selectedSubject);
   const subjectComponents = components.filter(c => c.subject_code === selectedSubject && !c.deleted_at);
   const subjectConfig = gradeConfigs.find(c => c.subject_code === selectedSubject && !c.deleted_at);
   const subjectScenarios = scenarios.filter(scenario => scenario.subject_code === selectedSubject && !scenario.deleted_at);
@@ -109,7 +111,7 @@ export default function MarksPage() {
     grade_cc_min: 40,
     grade_cd_min: 35,
     grade_dd_min: 30,
-    credits: 4,
+    credits: selectedCourse?.credits ?? 4,
   });
 
   const [scenarioName, setScenarioName] = useState('');
@@ -290,7 +292,7 @@ export default function MarksPage() {
                   credits: subjectConfig.credits,
                 });
               } else {
-                setGradeConfigData({ grade_aa_min: 80, grade_ab_min: 70, grade_bb_min: 60, grade_bc_min: 50, grade_cc_min: 40, grade_cd_min: 35, grade_dd_min: 30, credits: 4 });
+                setGradeConfigData({ grade_aa_min: 80, grade_ab_min: 70, grade_bb_min: 60, grade_bc_min: 50, grade_cc_min: 40, grade_cd_min: 35, grade_dd_min: 30, credits: selectedCourse?.credits ?? 4 });
               }
               setShowGradeConfig(true);
             }}
@@ -316,7 +318,7 @@ export default function MarksPage() {
       <div className="planning-subject-block">
         <p id={`${formId}-subject-selector`} className="planning-section-kicker">Subject</p>
         <div role="group" aria-labelledby={`${formId}-subject-selector`} className="planning-subject-rail">
-          {SUBJECTS.map(subj => {
+          {subjects.map(subj => {
             const subjSummary = getSubjectSummary(subj.code);
             const isActive = selectedSubject === subj.code;
             return (
@@ -356,7 +358,7 @@ export default function MarksPage() {
             </div>
             <div className="text-right">
               <p className="text-[11px] font-bold text-white/50 uppercase tracking-widest mb-1">Subjects</p>
-              <p className="text-2xl font-bold text-white tabular-nums">{overall.subjects.filter(s => s.current_grade).length}<span className="text-sm text-white/50"> / {SUBJECTS.length}</span></p>
+              <p className="text-2xl font-bold text-white tabular-nums">{overall.subjects.filter(s => s.current_grade).length}<span className="text-sm text-white/50"> / {subjects.length}</span></p>
             </div>
           </div>
         </motion.div>
@@ -366,7 +368,7 @@ export default function MarksPage() {
         <div className="planning-empty empty-state">
           <span className="planning-empty-icon"><CalculatorIcon aria-hidden="true" /></span>
           <h2 className="text-lg text-white">Start your scorecard</h2>
-          <p>Add a quiz, assignment or exam for {SUBJECTS.find(s => s.code === selectedSubject)?.shortName}.</p>
+          <p>Add a quiz, assignment or exam for {selectedCourse?.shortName}.</p>
           <LiquidButton type="button" onClick={() => { resetForm(); setShowAddComponent(true); }} className="mt-5">Add first assessment</LiquidButton>
         </div>
       )}
@@ -832,7 +834,9 @@ export default function MarksPage() {
                   type="number"
                   value={gradeConfigData.credits}
                   onChange={handleGradeConfigChange}
-                  min="1"
+                  required
+                  step="0.5"
+                  min="0.5"
                   max="10"
                   className="w-full glass-input rounded-xl px-4 py-3 text-white"
                 />

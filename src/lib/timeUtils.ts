@@ -1,4 +1,4 @@
-import { SEMESTER_START, SEMESTER_END } from './config';
+import { CURRENT_SEMESTER, SEMESTERS, type SemesterProfile } from './config';
 import { differenceInCalendarDays, parseISO } from 'date-fns';
 
 export const timeUtils = {
@@ -14,16 +14,16 @@ export const timeUtils = {
     return date.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' });
   },
 
-  getSemesterProgress: (today: Date = new Date()): { currentDay: number; totalDays: number; percentage: number } => {
-    const start = parseISO(SEMESTER_START);
-    const end = parseISO(SEMESTER_END);
+  getSemesterProgress: (today: Date = new Date(), profile: SemesterProfile = SEMESTERS[CURRENT_SEMESTER]) => {
+    const start = parseISO(profile.startDate);
+    const end = parseISO(profile.endDate);
     const totalDays = differenceInCalendarDays(end, start) + 1;
     const currentDay = differenceInCalendarDays(today, start) + 1;
 
     const clampedDay = Math.max(0, Math.min(currentDay, totalDays));
     const percentage = (clampedDay / totalDays) * 100;
 
-    return { currentDay: clampedDay, totalDays, percentage };
+    return { currentDay: clampedDay, totalDays, percentage, daysUntilStart: Math.max(0, 1 - currentDay) };
   },
 
   getCurrentMinutes: (): number => {

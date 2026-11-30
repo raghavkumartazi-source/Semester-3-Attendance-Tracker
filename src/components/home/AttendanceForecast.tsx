@@ -3,7 +3,7 @@
 import { Subject, Session } from '@/lib/types';
 import { getSubjectAttendance, calculateStatus, getStatusColor } from '@/lib/calculations';
 import { useMemo } from 'react';
-import { SEMESTER_END } from '@/lib/config';
+import { useSemester } from '@/components/SemesterProvider';
 import { timeUtils } from '@/lib/timeUtils';
 
 interface Props {
@@ -12,6 +12,7 @@ interface Props {
 }
 
 export default function AttendanceForecast({ subjects, sessions }: Props) {
+  const { profile } = useSemester();
   const today = timeUtils.getLocalISODate();
   const forecasts = useMemo(() => {
     return subjects.map(subject => {
@@ -47,7 +48,7 @@ export default function AttendanceForecast({ subjects, sessions }: Props) {
     }).filter(f => f.unmarkedCount > 0);
   }, [subjects, sessions, today]);
 
-  if (forecasts.length === 0) return null;
+  if (!profile.timetable.length || forecasts.length === 0) return null;
 
   return (
     <div className="space-y-3">
@@ -55,7 +56,7 @@ export default function AttendanceForecast({ subjects, sessions }: Props) {
         <h2 className="text-[11px] font-semibold tracking-widest text-white/50 uppercase">
           End of Semester Forecast
         </h2>
-        <span className="text-[10px] text-white/40">By {SEMESTER_END.split('-').reverse().slice(0,2).join('/')}</span>
+        <span className="text-[10px] text-white/40">By {profile.endDate.split('-').reverse().slice(0,2).join('/')}</span>
       </div>
 
       <div className="grid grid-cols-1 gap-3">

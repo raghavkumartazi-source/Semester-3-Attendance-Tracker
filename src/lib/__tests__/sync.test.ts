@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MarkComponent, Session } from '../types';
 
-const api = vi.hoisted(() => ({ from: vi.fn(), select: vi.fn(), eq: vi.fn(), order: vi.fn(), upsert: vi.fn(), delete: vi.fn() }));
+const api = vi.hoisted(() => ({ from: vi.fn(), select: vi.fn(), eq: vi.fn(), order: vi.fn(), limit: vi.fn(), gt: vi.fn(), upsert: vi.fn(), delete: vi.fn() }));
 vi.mock('../supabase', () => ({ supabase: { from: api.from } }));
 
 import { marksSync } from '../marksSync';
@@ -32,6 +32,18 @@ describe('cloud recovery contracts', () => {
     api.order.mockResolvedValue({ data: [{ ...mark, user_id: 'signed-in-user' }], error: null });
     const records = await marksSync.fetchCloudComponents('signed-in-user');
     expect(records[0]).toMatchObject({ id: mark.id, deleted_at: mark.deleted_at });
+    expect(api.eq).toHaveBeenCalledWith('user_id', 'signed-in-user');
+  });
+
+  it('loads attendance from both semesters past the first page of cloud records', async () => {
+    const firstPage = Array.from({ length: 500 }, (_, index) => ({ session_id: `class-${String(index).padStart(3, '0')}` }));
+    api.order.mockReturnValue(api);
+    api.limit.mockResolvedValueOnce({ data: firstPage, error: null }).mockReturnValueOnce(api);
+    api.gt.mockResolvedValueOnce({ data: [{ session_id: 'extra|EC-204|2027-01-05|11:00|12:00|Lecture' }], error: null });
+    const all = await syncRepo.fetchCloudRecords('signed-in-user');
+    expect(all).toHaveLength(501);
+    expect(all.at(-1)?.session_id).toContain('EC-204');
+    expect(api.gt).toHaveBeenCalledWith('session_id', 'class-499');
     expect(api.eq).toHaveBeenCalledWith('user_id', 'signed-in-user');
   });
 

@@ -5,6 +5,7 @@ import { Task } from '@/lib/types';
 import { taskStorage } from '@/lib/taskStorage';
 import { taskSync } from '@/lib/taskSync';
 import { emitParticle } from '@/lib/backgroundParticles';
+import { useSemester } from './SemesterProvider';
 import { useAttendance } from './AttendanceProvider';
 
 interface TaskContextType {
@@ -20,6 +21,7 @@ interface TaskContextType {
 const TaskContext = createContext<TaskContextType | null>(null);
 
 export function TaskProvider({ children }: { children: ReactNode }) {
+  const { profile } = useSemester();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
   
@@ -224,7 +226,7 @@ export function TaskProvider({ children }: { children: ReactNode }) {
 
   return (
     <TaskContext.Provider value={{
-      tasks: tasks.filter(t => !t.deleted_at), // hide tombstones
+      tasks: tasks.filter(t => !t.deleted_at && (!t.subject_id || profile.subjects.some(subject => subject.code === t.subject_id))),
       addTask,
       updateTask,
       deleteTask,

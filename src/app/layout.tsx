@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { DM_Sans, Space_Grotesk } from 'next/font/google';
 import './globals.css';
+import { SemesterProvider, SemesterPage } from '@/components/SemesterProvider';
 import { AttendanceProvider } from '@/components/AttendanceProvider';
 import { TaskProvider } from '@/components/TaskProvider';
 import { WorkSessionProvider } from '@/components/WorkSessionProvider';
@@ -17,13 +18,13 @@ const dmSans = DM_Sans({ subsets: ['latin'], variable: '--font-ui' });
 const spaceGrotesk = Space_Grotesk({ subsets: ['latin'], variable: '--font-heading' });
 
 export const metadata: Metadata = {
-  title: '3rd Sem Tracker',
-  description: 'Attendance, marks, and exam preparation tracker for Semester III',
+  title: 'Semester Tracker · IIT (BHU)',
+  description: 'Attendance, marks, and exam preparation for Electronics Engineering at IIT (BHU)',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: '3rd Sem',
+    title: 'Semester Tracker',
   },
   icons: {
     icon: '/icon.svg',
@@ -48,27 +49,28 @@ export default function RootLayout({
       <body className={`${dmSans.className} ${dmSans.variable} ${spaceGrotesk.variable} antialiased`}>
         <AfterHoursBackdrop />
         <a className="skip-link" href="#main-content">Skip to content</a>
-        <AppHeader />
-
         <ErrorBoundary>
-          <AttendanceProvider>
-            <WorkSessionProvider>
+          <SemesterProvider>
+            <AppHeader />
+            <AttendanceProvider>
               <TaskProvider>
-                <MarksProvider>
-                  <PlannerProvider>
-                    <main id="main-content" className="app-main" tabIndex={-1}>
-                      <PageTransition>
-                        {children}
-                      </PageTransition>
-                    </main>
-                    <CelebrationLayer />
-                  </PlannerProvider>
-                </MarksProvider>
+                <WorkSessionProvider>
+                  <MarksProvider>
+                    <PlannerProvider>
+                      <main id="main-content" className="app-main" tabIndex={-1}>
+                        <SemesterPage>
+                          <PageTransition>{children}</PageTransition>
+                        </SemesterPage>
+                      </main>
+                      <CelebrationLayer />
+                    </PlannerProvider>
+                  </MarksProvider>
+                </WorkSessionProvider>
               </TaskProvider>
-            </WorkSessionProvider>
-          </AttendanceProvider>
+            </AttendanceProvider>
+            <BottomNav />
+          </SemesterProvider>
         </ErrorBoundary>
-        <BottomNav />
       </body>
     </html>
   );

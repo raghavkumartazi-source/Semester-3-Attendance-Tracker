@@ -12,7 +12,7 @@ import { TodayTimeline } from './home/TodayTimeline';
 import { HomeTaskSummary } from './home/HomeTaskSummary';
 import { AttendanceSnapshot } from './home/AttendanceSnapshot';
 import AttendanceForecast from './home/AttendanceForecast';
-import { SUBJECTS } from '@/lib/config';
+import { useSemester } from '@/components/SemesterProvider';
 import { timeUtils } from '@/lib/timeUtils';
 import { AttendanceHeatmap } from './home/AttendanceHeatmap';
 import { AttendanceTrendChart } from './home/AttendanceTrendChart';
@@ -24,6 +24,7 @@ import { getOverallAttendance } from '@/lib/calculations';
 import './home/home-polish.css';
 
 export default function Dashboard() {
+  const { profile } = useSemester();
   const { isLoaded, sessions } = useAttendance();
   const { tasks } = useTasks();
   const [clock, setClock] = useState(() => new Date());
@@ -76,7 +77,7 @@ export default function Dashboard() {
           <OverallBreakdownChart sessions={sessions} />
           <AttendanceTrendChart sessions={sessions} />
           <AttendanceHeatmap />
-          <AttendanceForecast subjects={SUBJECTS} sessions={sessions} />
+          <AttendanceForecast subjects={profile.subjects} sessions={sessions} />
         </div>
       </details>
     </div>

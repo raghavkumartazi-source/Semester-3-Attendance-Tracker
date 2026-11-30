@@ -3,9 +3,9 @@
 import { useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { motion, useInView, useReducedMotion } from 'framer-motion';
 import { useAttendance } from '@/components/AttendanceProvider';
-import { SUBJECTS } from '@/lib/config';
+import { useSemester } from '@/components/SemesterProvider';
 import { timeUtils } from '@/lib/timeUtils';
-import { attendanceHeatmap, chartDate, dateLabel, type HeatmapDay } from '../charts/attendance-chart-data';
+import { attendanceWindowEnd, attendanceHeatmap, chartDate, dateLabel, type HeatmapDay } from '../charts/attendance-chart-data';
 import '../charts/attendance-charts.css';
 
 const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -16,6 +16,7 @@ function dayDescription(day: HeatmapDay) {
 }
 
 export function AttendanceHeatmap() {
+  const { profile } = useSemester();
   const { sessions } = useAttendance();
   const root = useRef<HTMLElement>(null);
   const visible = useInView(root, { amount: .15 });
@@ -26,7 +27,7 @@ export function AttendanceHeatmap() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [hoveredDate, setHoveredDate] = useState<string | null>(null);
   const [hoveredLevel, setHoveredLevel] = useState<number | null>(null);
-  const today = timeUtils.getLocalISODate();
+  const today = attendanceWindowEnd(sessions, timeUtils.getLocalISODate(), profile.endDate);
   const { cells, columns, start } = useMemo(() => attendanceHeatmap(sessions, today, range), [sessions, today, range]);
   const lastRecorded = cells.filter(day => day.inRange && day.present + day.absent > 0).at(-1);
   const current = cells.find(day => day.inRange && day.date === (hoveredDate ?? selectedDate ?? lastRecorded?.date ?? today)) ?? cells.find(day => day.date === today)!;
@@ -73,7 +74,7 @@ export function AttendanceHeatmap() {
     <div className="after-heatmap-legend" aria-label="Cell colors show the share of attended classes"><span><i className="after-heatmap-level-0" />No record</span><div onPointerLeave={() => setHoveredLevel(null)}><span>Missed</span>{[1, 2, 3, 4].map(level => <button type="button" key={level} className={`after-heatmap-level-${level}`} aria-label={['', 'All marked classes missed', 'Fewer than half attended', 'At least half attended', 'All marked classes attended'][level]} onPointerEnter={() => setHoveredLevel(level)} onFocus={() => setHoveredLevel(level)} onBlur={() => setHoveredLevel(null)} onClick={() => setHoveredLevel(hoveredLevel === level ? null : level)} aria-pressed={hoveredLevel === level} />)}<span>Attended</span></div></div>
     <div className="after-heatmap-preview" aria-live="polite" aria-atomic="true">
       <div className="after-heatmap-preview-heading"><strong>{dateLabel(current.date)}</strong><span>{current.present + current.absent ? `${current.present} present · ${current.absent} absent` : current.cancelled ? `${current.cancelled} cancelled${current.unmarked ? ` · ${current.unmarked} unmarked` : ''}` : current.unmarked ? `${current.unmarked} unmarked` : 'No classes recorded'}</span></div>
-      {daySessions.length ? <div className="after-heatmap-subjects">{daySessions.map(session => <span key={session.id}><i className={session.status === 'ABSENT' ? 'is-absent' : ''} />{SUBJECTS.find(subject => subject.code === session.subjectCode)?.shortName ?? session.subjectCode}<small>{session.status === 'PRESENT' ? 'Present' : 'Absent'}</small></span>)}</div> : <p>{current.unmarked ? 'Mark the classes from this day to add to your history.' : current.cancelled ? 'Cancelled classes are excluded from attendance.' : 'Only recorded classes add color to your calendar.'}</p>}
+      {daySessions.length ? <div className="after-heatmap-subjects">{daySessions.map(session => <span key={session.id}><i className={session.status === 'ABSENT' ? 'is-absent' : ''} />{profile.subjects.find(subject => subject.code === session.subjectCode)?.shortName ?? session.subjectCode}<small>{session.status === 'PRESENT' ? 'Present' : 'Absent'}</small></span>)}</div> : <p>{current.unmarked ? 'Mark the classes from this day to add to your history.' : current.cancelled ? 'Cancelled classes are excluded from attendance.' : 'Only recorded classes add color to your calendar.'}</p>}
     </div>
     <p className="after-chart-note">Tap a day to see its classes.{!recordedDays && ' Your first record starts the picture.'}</p>
   </section>;

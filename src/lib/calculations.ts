@@ -20,7 +20,7 @@ import {
   CoverageStatus,
   ExamSchedule
 } from './types';
-import { MINIMUM_ATTENDANCE, SUBJECTS, SEMESTER_END } from './config';
+import { MINIMUM_ATTENDANCE, ALL_SUBJECTS } from './config';
 import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
 import { formatDate, parseDate } from './sessions';
 
@@ -326,7 +326,7 @@ export function calculateSubjectMarksSummary(
   components: MarkComponent[],
   gradeConfig: SubjectGradeConfig | null
 ): SubjectMarksSummary {
-  const subject = SUBJECTS.find(s => s.code === components[0]?.subject_code);
+  const subject = ALL_SUBJECTS.find(s => s.code === components[0]?.subject_code);
   
   // Only consider published components for current percentage
   const publishedComponents = components.filter(c => c.is_published && c.scored !== null);
@@ -392,7 +392,7 @@ export function calculateSubjectMarksSummary(
     worst_case_percentage: worstCasePercentage,
     current_grade: currentGrade,
     projected_grade: projectedGrade,
-    credits: gradeConfig?.credits || 4,
+    credits: gradeConfig?.credits ?? subject?.credits ?? 4,
     grade_points: currentGrade ? getGradePoints(currentGrade, boundaries) : null,
   };
 }

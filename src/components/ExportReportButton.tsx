@@ -2,11 +2,12 @@
 
 import { useState } from 'react';
 import { useAttendance } from './AttendanceProvider';
-import { SUBJECTS } from '@/lib/config';
+import { useSemester } from '@/components/SemesterProvider';
 import { getSubjectAttendance } from '@/lib/calculations';
 import { motion } from 'framer-motion';
 
 export function ExportReportButton() {
+  const { profile } = useSemester();
   const { sessions } = useAttendance();
   const [isExporting, setIsExporting] = useState(false);
 
@@ -18,7 +19,7 @@ export function ExportReportButton() {
       const element = document.createElement('div');
       element.innerHTML = `
         <div style="font-family: sans-serif; padding: 40px; color: #111;">
-          <h1 style="text-align: center; color: #000; margin-bottom: 10px;">Semester Attendance Report</h1>
+          <h1 style="text-align: center; color: #000; margin-bottom: 10px;">Semester ${profile.number} Attendance Report</h1>
           <p style="text-align: center; color: #555; margin-bottom: 40px;">Generated on ${new Date().toLocaleDateString()}</p>
           
           <table style="width: 100%; border-collapse: collapse; margin-top: 20px;">
@@ -32,7 +33,7 @@ export function ExportReportButton() {
               </tr>
             </thead>
             <tbody>
-              ${SUBJECTS.map(subj => {
+              ${profile.subjects.map(subj => {
                 const subjSessions = sessions.filter(s => s.subjectCode === subj.code);
                 const stats = getSubjectAttendance(subjSessions);
                 
@@ -66,7 +67,7 @@ export function ExportReportButton() {
       
       const opt = {
         margin:       10,
-        filename:     'Attendance_Report.pdf',
+        filename:     `Semester_${profile.number}_Attendance.pdf`,
         image:        { type: 'jpeg' as const, quality: 0.98 },
         html2canvas:  { scale: 2 },
         jsPDF:        { unit: 'mm' as const, format: 'a4' as const, orientation: 'portrait' as const }

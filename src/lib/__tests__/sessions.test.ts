@@ -4,6 +4,8 @@ import {
   parseExtraSessionId,
   generateSemesterSessions,
 } from '../sessions';
+import { SEMESTERS } from '../config';
+import { timeUtils } from '../timeUtils';
 import { AttendanceStatus } from '../types';
 
 describe('sessions', () => {
@@ -48,9 +50,20 @@ describe('sessions', () => {
   });
 
   describe('generateSemesterSessions', () => {
+    it('leaves the current semester empty until weekly slots are known', () => {
+      expect(generateSemesterSessions()).toEqual([]);
+      expect(generateSemesterSessions(SEMESTERS[4])).toEqual([]);
+    });
+
+    it('uses the selected teaching period for the progress dial', () => {
+      const day = new Date(2026, 10, 30);
+      expect(timeUtils.getSemesterProgress(day, SEMESTERS[3]).percentage).toBe(100);
+      expect(timeUtils.getSemesterProgress(day, SEMESTERS[4])).toMatchObject({ currentDay: 0, percentage: 0, daysUntilStart: 36 });
+    });
+
     it('generates sessions correctly for valid date range', () => {
       // It generates sessions for the entire semester using the config.
-      const sessions = generateSemesterSessions();
+      const sessions = generateSemesterSessions(SEMESTERS[3]);
       expect(sessions.length).toBeGreaterThan(0);
       
       // All generated sessions should have a status of UNMARKED

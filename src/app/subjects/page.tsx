@@ -1,10 +1,11 @@
 'use client';
 export const dynamic = 'force-dynamic';
 import { useAttendance } from '@/components/AttendanceProvider';
-import { SUBJECTS } from '@/lib/config';
+import { useSemester } from '@/components/SemesterProvider';
 import MasterRegister from '@/components/MasterRegister';
 
 export default function SubjectsPage() {
+  const { profile } = useSemester();
   const { sessions, updateSessionStatus, isLoaded } = useAttendance();
 
   if (!isLoaded) {
@@ -20,7 +21,7 @@ export default function SubjectsPage() {
   return (
     <div className="pb-24">
       <MasterRegister 
-        subjects={SUBJECTS} 
+        subjects={profile.subjects}
         sessions={sessions} 
         onMarkAttendance={updateSessionStatus} 
       />

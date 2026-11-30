@@ -38,6 +38,7 @@ describe('cloud study image names and ownership', () => {
 
   it('requires an account UUID and an existing, safe subject code', () => {
     expect(isValidCloudStudyImageScope(USER, SUBJECT)).toBe(true);
+    expect(isValidCloudStudyImageScope(USER, 'ME-105')).toBe(true);
     expect(getCloudStudyImagePrefix(USER, SUBJECT)).toBe(`${USER}/${SUBJECT}`);
     for (const [user, subject] of [['guest', SUBJECT], [USER + '/other', SUBJECT], [USER, '../EC-201'], [USER, 'EC-201/other'], [USER, 'UNKNOWN']]) {
       expect(isValidCloudStudyImageScope(user, subject)).toBe(false);
